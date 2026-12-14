@@ -1,7 +1,7 @@
 import librosa
 import numpy as np
 
-FILE = "audio/guitar_la.mp3"  
+FILE = "audio/voice.mp3"  
 
 # 1. Load the audio
 y, sr = librosa.load(FILE, sr=None)
