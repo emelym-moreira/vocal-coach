@@ -1,9 +1,10 @@
 import librosa
 import numpy as np
+import pandas as pd
 
 HOP = 512
 
-def detect_note(file_path):
+def detect_note(file_path, mininum_duration=0.25, window_size=7):
     # 1. Load the audio
     y, sr = librosa.load(file_path, sr=None)
 
@@ -16,7 +17,15 @@ def detect_note(file_path):
         hop_length=HOP,
     )
     times = librosa.times_like(f0, sr=sr, hop_length=HOP)
-    midi = np.round(librosa.hz_to_midi(f0)) # frames without note will be NaN
+    gross_midi = np.round(librosa.hz_to_midi(f0)) # frames without note will be NaN
+    midi = (
+        pd.Series(gross_midi)
+        .rolling(window_size, center=True, min_periods=1)
+        .median()
+        .to_numpy(copy=True)
+    )
+    midi[np.isnan(gross_midi)] = np.nan  # keep NaN for frames without note
+    midi = np.round(midi)  # round to nearest integer
 
     # 3. Make consecutive frames with the same note have the same midi value
     groups = []
@@ -39,7 +48,7 @@ def detect_note(file_path):
     notes = []
     for m, start_time, end_time in groups:
         duration = end_time - start_time
-        if duration >= 0.1:
+        if duration >= mininum_duration:
             notes.append(
                 {
                 "note": librosa.midi_to_note(int(m)),
@@ -51,6 +60,6 @@ def detect_note(file_path):
     return notes
 
 if __name__ == "__main__":
-    for n in detect_note("audio/sequence.mp3"):
+    for n in detect_note("audio/sequence.mp3", 0.25, 7):
         note_name = n["note"].replace("♯", "#")
         print(f"Note: {note_name}, MIDI: {n['midi']}, Start Time: {n['start_time']:.2f}s, Duration: {n['duration']:.2f}s")
